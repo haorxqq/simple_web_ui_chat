@@ -1,0 +1,1149 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>AI Chat</title>
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+
+        body {
+            font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
+            background: #f5f5f5;
+            height: 100vh;
+            display: flex;
+            flex-direction: column;
+        }
+
+        .header {
+            background: white;
+            padding: 15px 20px;
+            border-bottom: 1px solid #e0e0e0;
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+        }
+
+        .header-left h1 {
+            font-size: 18px;
+            color: #333;
+            margin-bottom: 4px;
+        }
+
+        .header-left .model-info {
+            font-size: 12px;
+            color: #666;
+        }
+
+        .settings-btn {
+            background: #f5f5f5;
+            border: 1px solid #e0e0e0;
+            padding: 8px 16px;
+            border-radius: 6px;
+            cursor: pointer;
+            font-size: 14px;
+            color: #333;
+            display: flex;
+            align-items: center;
+            gap: 6px;
+            transition: all 0.2s;
+        }
+
+        .settings-btn:hover {
+            background: #e8e8e8;
+        }
+
+        .header-right {
+            display: flex;
+            align-items: center;
+            gap: 10px;
+        }
+
+        .model-selector {
+            background: #f5f5f5;
+            border: 1px solid #e0e0e0;
+            padding: 8px 32px 8px 12px;
+            border-radius: 6px;
+            cursor: pointer;
+            font-size: 14px;
+            color: #333;
+            outline: none;
+            transition: all 0.2s;
+            max-width: 220px;
+            appearance: none;
+            -webkit-appearance: none;
+            background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='12' viewBox='0 0 24 24' fill='none' stroke='%23666' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpolyline points='6 9 12 15 18 9'%3E%3C/polyline%3E%3C/svg%3E");
+            background-repeat: no-repeat;
+            background-position: right 10px center;
+        }
+
+        .model-selector:hover {
+            background-color: #e8e8e8;
+            border-color: #10a37f;
+        }
+
+        .model-selector:focus {
+            border-color: #10a37f;
+        }
+
+        .chat-container {
+            flex: 1;
+            overflow-y: auto;
+            padding: 20px;
+            max-width: 800px;
+            margin: 0 auto;
+            width: 100%;
+        }
+
+        .message {
+            margin-bottom: 20px;
+            display: flex;
+        }
+
+        .message.user {
+            justify-content: flex-end;
+        }
+
+        .message.assistant {
+            justify-content: flex-start;
+        }
+
+        .message-content {
+            max-width: 70%;
+            padding: 12px 16px;
+            border-radius: 12px;
+            line-height: 1.5;
+            white-space: pre-wrap;
+            word-break: break-word;
+        }
+
+        .message.user .message-content {
+            background: #10a37f;
+            color: white;
+            border-bottom-right-radius: 4px;
+        }
+
+        .message.assistant .message-content {
+            background: white;
+            color: #333;
+            border: 1px solid #e0e0e0;
+            border-bottom-left-radius: 4px;
+        }
+
+        .message.error .message-content {
+            background: #fee;
+            color: #c00;
+            border: 1px solid #fcc;
+        }
+
+        .loading {
+            display: flex;
+            align-items: center;
+            gap: 8px;
+            color: #666;
+            font-size: 14px;
+        }
+
+        .loading span {
+            width: 8px;
+            height: 8px;
+            background: #666;
+            border-radius: 50%;
+            animation: bounce 1.4s infinite ease-in-out both;
+        }
+
+        .loading span:nth-child(1) { animation-delay: -0.32s; }
+        .loading span:nth-child(2) { animation-delay: -0.16s; }
+
+        @keyframes bounce {
+            0%, 80%, 100% { transform: scale(0); }
+            40% { transform: scale(1); }
+        }
+
+        .input-area {
+            background: white;
+            padding: 15px 20px;
+            border-top: 1px solid #e0e0e0;
+        }
+
+        .input-container {
+            max-width: 800px;
+            margin: 0 auto;
+            display: flex;
+            gap: 10px;
+            align-items: flex-end;
+        }
+
+        .attach-btn {
+            width: 40px;
+            height: 40px;
+            background: #f5f5f5;
+            border: 1px solid #e0e0e0;
+            border-radius: 8px;
+            cursor: pointer;
+            font-size: 18px;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            transition: all 0.2s;
+            flex-shrink: 0;
+        }
+
+        .attach-btn:hover {
+            background: #e8e8e8;
+            border-color: #10a37f;
+        }
+
+        .attach-btn input[type="file"] {
+            display: none;
+        }
+
+        .input-container input {
+            flex: 1;
+            padding: 12px 16px;
+            border: 1px solid #e0e0e0;
+            border-radius: 8px;
+            font-size: 15px;
+            outline: none;
+            transition: border-color 0.2s;
+        }
+
+        .input-container input:focus {
+            border-color: #10a37f;
+        }
+
+        .input-container button {
+            padding: 12px 24px;
+            background: #10a37f;
+            color: white;
+            border: none;
+            border-radius: 8px;
+            font-size: 15px;
+            cursor: pointer;
+            transition: background 0.2s;
+        }
+
+        .input-container button:hover:not(:disabled) {
+            background: #0d8a6a;
+        }
+
+        .input-container button:disabled {
+            background: #ccc;
+            cursor: not-allowed;
+        }
+
+        .empty-state {
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+            height: 100%;
+            color: #666;
+            text-align: center;
+        }
+
+        .empty-state p:first-child {
+            font-size: 18px;
+            margin-bottom: 8px;
+        }
+
+        .modal-overlay {
+            display: none;
+            position: fixed;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            background: rgba(0, 0, 0, 0.5);
+            z-index: 1000;
+            justify-content: center;
+            align-items: center;
+        }
+
+        .modal-overlay.active {
+            display: flex;
+        }
+
+        .modal {
+            background: white;
+            border-radius: 12px;
+            padding: 24px;
+            width: 90%;
+            max-width: 600px;
+            max-height: 90vh;
+            overflow-y: auto;
+            box-shadow: 0 4px 20px rgba(0, 0, 0, 0.15);
+        }
+
+        .modal h2 {
+            font-size: 20px;
+            color: #333;
+            margin-bottom: 20px;
+        }
+
+        .form-group {
+            margin-bottom: 16px;
+        }
+
+        .form-group label {
+            display: block;
+            font-size: 14px;
+            color: #333;
+            margin-bottom: 6px;
+            font-weight: 500;
+        }
+
+        .form-group input {
+            width: 100%;
+            padding: 10px 12px;
+            border: 1px solid #e0e0e0;
+            border-radius: 6px;
+            font-size: 14px;
+            outline: none;
+            transition: border-color 0.2s;
+        }
+
+        .form-group input:focus {
+            border-color: #10a37f;
+        }
+
+        .form-group small {
+            display: block;
+            font-size: 12px;
+            color: #999;
+            margin-top: 4px;
+        }
+
+        .btn-group {
+            display: flex;
+            gap: 10px;
+            margin-top: 20px;
+        }
+
+        .btn {
+            flex: 1;
+            padding: 10px 16px;
+            border-radius: 6px;
+            font-size: 14px;
+            cursor: pointer;
+            transition: all 0.2s;
+        }
+
+        .btn-primary {
+            background: #10a37f;
+            color: white;
+            border: none;
+        }
+
+        .btn-primary:hover {
+            background: #0d8a6a;
+        }
+
+        .btn-secondary {
+            background: white;
+            color: #333;
+            border: 1px solid #e0e0e0;
+        }
+
+        .btn-secondary:hover {
+            background: #f5f5f5;
+        }
+
+        .btn-test {
+            background: #f5f5f5;
+            color: #333;
+            border: 1px solid #e0e0e0;
+        }
+
+        .btn-test:hover {
+            background: #e8e8e8;
+        }
+
+        .btn-test:disabled {
+            background: #f5f5f5;
+            color: #999;
+            cursor: not-allowed;
+        }
+
+        .preset-models {
+            display: flex;
+            flex-wrap: wrap;
+            gap: 8px;
+            margin-bottom: 16px;
+        }
+
+        .preset-btn {
+            padding: 6px 12px;
+            background: #f5f5f5;
+            border: 1px solid #e0e0e0;
+            border-radius: 4px;
+            font-size: 12px;
+            cursor: pointer;
+            transition: all 0.2s;
+        }
+
+        .preset-btn:hover {
+            background: #e8e8e8;
+        }
+
+        .preset-btn.active {
+            background: #10a37f;
+            color: white;
+            border-color: #10a37f;
+        }
+
+        .test-result {
+            margin-top: 12px;
+            padding: 10px;
+            border-radius: 6px;
+            font-size: 13px;
+            display: none;
+        }
+
+        .test-result.success {
+            display: block;
+            background: #d4edda;
+            color: #155724;
+            border: 1px solid #c3e6cb;
+        }
+
+        .test-result.error {
+            display: block;
+            background: #f8d7da;
+            color: #721c24;
+            border: 1px solid #f5c6cb;
+        }
+
+        .model-list-section {
+            margin-bottom: 20px;
+            padding-bottom: 16px;
+            border-bottom: 1px solid #eee;
+        }
+
+        .model-list-section h3 {
+            font-size: 14px;
+            color: #333;
+            margin-bottom: 10px;
+            display: flex;
+            align-items: center;
+            gap: 6px;
+        }
+
+        .form-title {
+            font-size: 15px;
+            color: #333;
+            margin: 20px 0 12px 0;
+            padding-top: 16px;
+            border-top: 1px solid #eee;
+        }
+
+        .model-list {
+            max-height: 150px;
+            overflow-y: auto;
+        }
+
+        .model-item {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            padding: 10px;
+            border-radius: 6px;
+            margin-bottom: 6px;
+            cursor: pointer;
+            transition: background 0.2s;
+        }
+
+        .model-item:hover {
+            background: #f5f5f5;
+        }
+
+        .model-item.active {
+            background: #e8f5f1;
+            border: 1px solid #10a37f;
+        }
+
+        .model-item .model-name {
+            font-size: 14px;
+            color: #333;
+            font-weight: 500;
+        }
+
+        .model-item .model-model {
+            font-size: 12px;
+            color: #999;
+        }
+
+        .model-item .actions {
+            display: flex;
+            gap: 6px;
+        }
+
+        .action-btn {
+            width: 24px;
+            height: 24px;
+            border: none;
+            border-radius: 4px;
+            cursor: pointer;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            font-size: 12px;
+            transition: background 0.2s;
+        }
+
+        .action-btn.edit {
+            background: #fff3cd;
+            color: #856404;
+        }
+
+        .action-btn.edit:hover {
+            background: #ffeeba;
+        }
+
+        .action-btn.delete {
+            background: #f8d7da;
+            color: #721c24;
+        }
+
+        .action-btn.delete:hover {
+            background: #f5c6cb;
+        }
+
+        .no-models {
+            text-align: center;
+            color: #999;
+            font-size: 13px;
+            padding: 15px;
+        }
+
+        .save-as-btn {
+            margin-top: 12px;
+            background: #fff;
+            border: 1px dashed #10a37f;
+            color: #10a37f;
+            padding: 8px 16px;
+            border-radius: 6px;
+            font-size: 13px;
+            cursor: pointer;
+            transition: all 0.2s;
+            width: 100%;
+        }
+
+        .save-as-btn:hover {
+            background: #f5fdfb;
+            border-style: solid;
+        }
+
+        .file-attachment {
+            display: flex;
+            align-items: center;
+            gap: 10px;
+            padding: 10px;
+            background: rgba(0,0,0,0.05);
+            border-radius: 8px;
+            margin-top: 8px;
+            max-width: 100%;
+        }
+
+        .file-icon {
+            font-size: 24px;
+            width: 40px;
+            height: 40px;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            background: #10a37f;
+            color: white;
+            border-radius: 8px;
+        }
+
+        .file-info {
+            flex: 1;
+            overflow: hidden;
+        }
+
+        .file-name {
+            font-size: 14px;
+            font-weight: 500;
+            color: #333;
+            white-space: nowrap;
+            overflow: hidden;
+            text-overflow: ellipsis;
+        }
+
+        .file-size {
+            font-size: 12px;
+            color: #999;
+        }
+
+        .file-remove {
+            width: 28px;
+            height: 28px;
+            border: none;
+            border-radius: 50%;
+            background: #f5f5f5;
+            color: #666;
+            cursor: pointer;
+            font-size: 14px;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            transition: all 0.2s;
+        }
+
+        .file-remove:hover {
+            background: #fee;
+            color: #c00;
+        }
+    </style>
+</head>
+<body>
+    <div class="header">
+        <div class="header-left">
+            <h1>AI Chat</h1>
+            <div class="model-info" id="modelInfo">Current model: DeepSeek-V3.2</div>
+        </div>
+        <div class="header-right">
+            <select class="model-selector" id="modelSelector" onchange="onModelSelectChange(event)"></select>
+            <button class="settings-btn" onclick="openSettings()">
+                ⚙️ Settings
+            </button>
+        </div>
+    </div>
+
+    <div class="chat-container" id="chatContainer">
+        <div class="empty-state" id="emptyState">
+            <p>Start a new conversation</p>
+            <p>Type a message below to begin chatting</p>
+        </div>
+    </div>
+
+    <div class="input-area">
+        <div class="input-container">
+            <label class="attach-btn" id="attachBtn">
+                📎
+                <input type="file" id="fileInput" multiple onchange="handleFileSelect(event)">
+            </label>
+            <input type="text" id="messageInput" placeholder="Type a message..." onkeypress="handleKeyPress(event)">
+            <button id="sendButton" onclick="sendMessage()">Send</button>
+        </div>
+        <div id="attachedFiles"></div>
+    </div>
+
+    <div class="modal-overlay" id="settingsModal">
+        <div class="modal">
+            <h2>⚙️ Model Management</h2>
+
+            <div class="model-list-section">
+                <h3>📋 Saved Models</h3>
+                <div class="model-list" id="modelList">
+                    <div class="no-models">No saved models</div>
+                </div>
+                <button class="save-as-btn" onclick="startAddNewModel()">
+                    + Add New Model
+                </button>
+            </div>
+
+            <div id="modelFormSection" style="display: none;">
+                <h3 class="form-title" id="formTitle">Add New Model</h3>
+
+                <div class="form-group">
+                    <label>Presets (Quick Fill)</label>
+                    <div class="preset-models">
+                        <button class="preset-btn" onclick="loadPreset('siliconflow')">SiliconFlow</button>
+                        <button class="preset-btn" onclick="loadPreset('openai')">OpenAI</button>
+                        <button class="preset-btn" onclick="loadPreset('anthropic')">Anthropic</button>
+                        <button class="preset-btn" onclick="loadPreset('ollama')">Ollama</button>
+                    </div>
+                </div>
+
+                <div class="form-group">
+                    <label>Model Name</label>
+                    <input type="text" id="configName" placeholder="e.g. GPT-4, Claude, DeepSeek">
+                </div>
+
+                <div class="form-group">
+                    <label>API Endpoint</label>
+                    <input type="text" id="configEndpoint" placeholder="https://api.example.com/v1/chat/completions">
+                    <small>The API address for the model</small>
+                </div>
+
+                <div class="form-group">
+                    <label>Model ID</label>
+                    <input type="text" id="configModel" placeholder="deepseek-ai/DeepSeek-V3.2">
+                    <small>The model parameter in API requests</small>
+                </div>
+
+                <div class="form-group">
+                    <label>API Key</label>
+                    <input type="password" id="configApiKey" placeholder="sk-...">
+                    <small>Leave empty to use the key from config file</small>
+                </div>
+
+                <button class="btn btn-test" id="testBtn" onclick="testConnection()" style="width: 100%;">
+                    🔍 Test Connection
+                </button>
+
+                <div class="test-result" id="testResult"></div>
+
+                <div class="btn-group">
+                    <button class="btn btn-primary" onclick="saveModelForm()" id="saveModelBtn">Save</button>
+                    <button class="btn btn-secondary" onclick="cancelModelForm()">Cancel</button>
+                </div>
+            </div>
+
+            <div class="btn-group" style="margin-top: 16px;">
+                <button class="btn btn-secondary" onclick="closeSettings()">Close</button>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        let isLoading = false;
+        let attachedFiles = [];
+
+        let currentConfig = {
+            name: 'DeepSeek-V3.2',
+            endpoint: 'https://api.siliconflow.cn/v1/chat/completions',
+            model: 'deepseek-ai/DeepSeek-V3.2',
+            apiKey: ''
+        };
+
+        let modelList = [];
+
+        const presets = {
+            siliconflow: { name: 'SiliconFlow DeepSeek', endpoint: 'https://api.siliconflow.cn/v1/chat/completions', model: 'deepseek-ai/DeepSeek-V3.2' },
+            openai:      { name: 'OpenAI GPT-4',         endpoint: 'https://api.openai.com/v1/chat/completions',    model: 'gpt-4' },
+            anthropic:   { name: 'Anthropic Claude',     endpoint: 'https://api.anthropic.com/v1/messages',         model: 'claude-3-sonnet-20240229' },
+            ollama:      { name: 'Ollama Local',         endpoint: 'http://localhost:11434/v1/chat/completions',    model: 'llama3.2' }
+        };
+
+        window.onload = async function() {
+            await loadModelsFromServer();
+            refreshModelUI();
+        };
+
+        let editingModelId = null;
+
+        function refreshModelUI() {
+            document.getElementById('modelInfo').textContent = `Current model: ${currentConfig.name || 'None'}`;
+            renderModelList();
+            renderModelSelector();
+        }
+
+        function renderModelSelector() {
+            const selector = document.getElementById('modelSelector');
+            if (modelList.length === 0) {
+                selector.innerHTML = '<option value="">No models, please add one</option>';
+                return;
+            }
+            selector.innerHTML = modelList.map(m =>
+                `<option value="${m.id}" ${currentConfig.id === m.id ? 'selected' : ''}>${escapeHtml(m.name)}</option>`
+            ).join('');
+        }
+
+        function onModelSelectChange(event) {
+            if (event.target.value) selectModel(event.target.value);
+        }
+
+        async function loadModelsFromServer() {
+            try {
+                const res = await fetch('/api/models');
+                const data = await res.json();
+                modelList = data.models || [];
+
+                if (data.current_model_id) {
+                    const current = modelList.find(m => m.id === data.current_model_id);
+                    if (current) {
+                        currentConfig = { ...current };
+                    }
+                }
+
+                if (!currentConfig.endpoint && modelList.length > 0) {
+                    currentConfig = { ...modelList[0] };
+                }
+            } catch (e) {
+                console.error('Failed to load models from server:', e);
+            }
+        }
+
+        function handleFileSelect(event) {
+            const files = Array.from(event.target.files);
+            addFiles(files);
+            event.target.value = '';
+        }
+
+        function addFiles(files) {
+            const maxSize = 10 * 1024 * 1024;
+            files.forEach(file => {
+                if (file.size > maxSize) {
+                    alert(`File ${file.name} exceeds size limit (max 10MB)`);
+                    return;
+                }
+                if (attachedFiles.some(f => f.name === file.name && f.size === file.size)) {
+                    alert(`File ${file.name} already added`);
+                    return;
+                }
+                attachedFiles.push({
+                    id: Date.now() + '_' + Math.random(),
+                    file,
+                    name: file.name,
+                    size: file.size,
+                    type: file.type
+                });
+                renderAttachedFiles();
+            });
+        }
+
+        function renderAttachedFiles() {
+            const container = document.getElementById('attachedFiles');
+            container.innerHTML = attachedFiles.map(f => `
+                <div class="file-attachment">
+                    <div class="file-icon">${getFileIcon(f.type)}</div>
+                    <div class="file-info">
+                        <div class="file-name">${escapeHtml(f.name)}</div>
+                        <div class="file-size">${formatFileSize(f.size)}</div>
+                    </div>
+                    <button class="file-remove" onclick="removeFile('${f.id}')">×</button>
+                </div>
+            `).join('');
+        }
+
+        function getFileIcon(type) {
+            if (type.startsWith('image/')) return '🖼️';
+            if (type.startsWith('video/')) return '🎬';
+            if (type.startsWith('audio/')) return '🎵';
+            if (type.startsWith('text/')) return '📄';
+            if (type.includes('pdf')) return '📕';
+            if (type.includes('word') || type.includes('document')) return '📘';
+            if (type.includes('excel') || type.includes('spreadsheet')) return '📗';
+            if (type.includes('powerpoint') || type.includes('presentation')) return '📙';
+            if (type.includes('zip') || type.includes('rar') || type.includes('7z')) return '📦';
+            return '📁';
+        }
+
+        function formatFileSize(bytes) {
+            if (bytes < 1024) return bytes + ' B';
+            if (bytes < 1024 * 1024) return (bytes / 1024).toFixed(1) + ' KB';
+            return (bytes / (1024 * 1024)).toFixed(2) + ' MB';
+        }
+
+        function removeFile(id) {
+            attachedFiles = attachedFiles.filter(f => f.id !== id);
+            renderAttachedFiles();
+        }
+
+        function renderModelList() {
+            const listContainer = document.getElementById('modelList');
+
+            if (modelList.length === 0) {
+                listContainer.innerHTML = '<div class="no-models">No saved models</div>';
+                return;
+            }
+
+            listContainer.innerHTML = modelList.map(m => `
+                <div class="model-item ${currentConfig.id === m.id ? 'active' : ''}">
+                    <div>
+                        <div class="model-name">${escapeHtml(m.name)}${currentConfig.id === m.id ? ' <span style="font-size:11px;color:#10a37f;">(current)</span>' : ''}</div>
+                        <div class="model-model">${escapeHtml(m.model)}</div>
+                    </div>
+                    <div class="actions">
+                        <button class="action-btn edit" onclick="editModel(event, '${m.id}')" title="Edit">✏️</button>
+                        <button class="action-btn delete" onclick="deleteModel(event, '${m.id}')" title="Delete">🗑️</button>
+                    </div>
+                </div>
+            `).join('');
+        }
+
+        async function selectModel(id) {
+            const model = modelList.find(m => m.id === id);
+            if (!model) return;
+            currentConfig = { ...model };
+            refreshModelUI();
+            try {
+                await fetch('/api/current-model', {
+                    method: 'PUT',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({ id })
+                });
+            } catch (e) {
+                console.error('Failed to sync current model:', e);
+            }
+        }
+
+        function openModelForm(model) {
+            editingModelId = model ? model.id : null;
+            document.getElementById('formTitle').textContent = model ? `Edit: ${model.name}` : 'Add New Model';
+            document.getElementById('saveModelBtn').textContent = model ? 'Save Changes' : 'Save New Model';
+            document.getElementById('configName').value = model ? model.name : '';
+            document.getElementById('configEndpoint').value = model ? model.endpoint : '';
+            document.getElementById('configModel').value = model ? model.model : '';
+            document.getElementById('configApiKey').value = (model && model.apiKey) || '';
+            const result = document.getElementById('testResult');
+            result.className = 'test-result';
+            result.textContent = '';
+            const section = document.getElementById('modelFormSection');
+            section.style.display = 'block';
+            section.scrollIntoView({ behavior: 'smooth', block: 'start' });
+        }
+
+        function startAddNewModel() {
+            openModelForm(null);
+        }
+
+        function editModel(event, id) {
+            event.stopPropagation();
+            const model = modelList.find(m => m.id === id);
+            if (model) openModelForm(model);
+        }
+
+        function cancelModelForm() {
+            editingModelId = null;
+            document.getElementById('modelFormSection').style.display = 'none';
+        }
+
+        async function deleteModel(event, id) {
+            event.stopPropagation();
+            const model = modelList.find(m => m.id === id);
+            if (!confirm(`Are you sure you want to delete "${model ? model.name : 'this model'}"?`)) return;
+            try {
+                const res = await fetch(`/api/models/${id}`, { method: 'DELETE' });
+                const data = await res.json();
+                if (!res.ok) return alert('Delete failed: ' + (data.error || 'Unknown error'));
+                await loadModelsFromServer();
+                refreshModelUI();
+            } catch (e) {
+                alert('Delete failed: ' + e.message);
+            }
+        }
+
+        async function saveModelForm() {
+            const data = {
+                name: document.getElementById('configName').value.trim() || 'Untitled Model',
+                endpoint: document.getElementById('configEndpoint').value.trim(),
+                model: document.getElementById('configModel').value.trim(),
+                apiKey: document.getElementById('configApiKey').value
+            };
+
+            if (!data.endpoint) return alert('Please enter an API endpoint');
+            if (!data.model) return alert('Please enter a model ID');
+
+            const isEdit = !!editingModelId;
+            if (!isEdit && modelList.some(m => m.name === data.name)) {
+                if (!confirm('A model with the same name already exists. Create anyway?')) return;
+            }
+
+            try {
+                const url = isEdit ? `/api/models/${editingModelId}` : '/api/models';
+                const res = await fetch(url, {
+                    method: isEdit ? 'PUT' : 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify(data)
+                });
+                const result = await res.json();
+                if (!res.ok) return alert('Save failed: ' + (result.error || 'Unknown error'));
+
+                if (isEdit && currentConfig.id === editingModelId) {
+                    currentConfig = { ...result.model };
+                }
+
+                await loadModelsFromServer();
+                refreshModelUI();
+                cancelModelForm();
+            } catch (e) {
+                alert('Save failed: ' + e.message);
+            }
+        }
+
+        async function testConnection() {
+            const testBtn = document.getElementById('testBtn');
+            const testResult = document.getElementById('testResult');
+            const setResult = (type, msg) => {
+                testResult.className = 'test-result ' + type;
+                testResult.textContent = (type === 'success' ? '✅ ' : '❌ ') + msg;
+            };
+
+            const config = {
+                endpoint: document.getElementById('configEndpoint').value,
+                model: document.getElementById('configModel').value,
+                apiKey: document.getElementById('configApiKey').value
+            };
+
+            if (!config.endpoint) return setResult('error', 'Please enter an API endpoint');
+            if (!config.model) return setResult('error', 'Please enter a model ID');
+
+            testBtn.disabled = true;
+            testBtn.textContent = '🔄 Testing...';
+            testResult.className = 'test-result';
+            testResult.textContent = '';
+
+            try {
+                const response = await fetch('/api/test', {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({ config })
+                });
+                const data = await response.json();
+                setResult(data.success ? 'success' : 'error', data.message);
+            } catch (error) {
+                setResult('error', 'Connection failed: ' + error.message);
+            } finally {
+                testBtn.disabled = false;
+                testBtn.textContent = '🔍 Test Connection';
+            }
+        }
+
+        function openSettings() {
+            document.getElementById('settingsModal').classList.add('active');
+            renderModelList();
+            cancelModelForm();
+        }
+
+        function closeSettings() {
+            document.getElementById('settingsModal').classList.remove('active');
+        }
+
+        function loadPreset(presetName) {
+            const preset = presets[presetName];
+            if (!preset) return;
+            document.getElementById('configName').value = preset.name;
+            document.getElementById('configEndpoint').value = preset.endpoint;
+            document.getElementById('configModel').value = preset.model;
+            document.getElementById('configApiKey').value = '';
+        }
+
+        function clearChat() {
+            const container = document.getElementById('chatContainer');
+            container.innerHTML = `
+                <div class="empty-state" id="emptyState">
+                    <p>Start a new conversation</p>
+                    <p>Type a message below to begin chatting</p>
+                </div>
+            `;
+        }
+
+        function fileToBase64(file) {
+            return new Promise((resolve, reject) => {
+                const reader = new FileReader();
+                reader.onload = () => resolve(reader.result.split(',')[1]);
+                reader.onerror = reject;
+                reader.readAsDataURL(file);
+            });
+        }
+
+        async function sendMessage() {
+            const input = document.getElementById('messageInput');
+            const sendButton = document.getElementById('sendButton');
+            const message = input.value.trim();
+
+            if ((!message && attachedFiles.length === 0) || isLoading) return;
+
+            input.value = '';
+            input.disabled = true;
+            sendButton.disabled = true;
+            isLoading = true;
+            document.getElementById('emptyState').style.display = 'none';
+
+            const fileInfo = attachedFiles.map(f => `📎 ${f.name} (${formatFileSize(f.size)})`).join('\n');
+            const displayContent = [message, fileInfo].filter(Boolean).join('\n\n');
+            addMessage(displayContent, 'user');
+            showLoading();
+
+            try {
+                const filesBase64 = await Promise.all(attachedFiles.map(async f => ({
+                    name: f.name,
+                    type: f.type,
+                    content: await fileToBase64(f.file)
+                })));
+
+                const response = await fetch('/api/chat', {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({
+                        messages: getAllMessages(),
+                        config: currentConfig,
+                        files: filesBase64
+                    })
+                });
+                const data = await response.json();
+                hideLoading();
+                addMessage(response.ok ? data.content : (data.error || 'Request failed'), response.ok ? 'assistant' : 'error');
+            } catch (error) {
+                hideLoading();
+                addMessage('Error: ' + error.message, 'error');
+            } finally {
+                attachedFiles = [];
+                renderAttachedFiles();
+                input.disabled = false;
+                sendButton.disabled = false;
+                input.focus();
+                isLoading = false;
+            }
+        }
+
+        function handleKeyPress(event) {
+            if (event.key === 'Enter' && !event.shiftKey) {
+                event.preventDefault();
+                sendMessage();
+            }
+        }
+
+        function addMessage(content, role) {
+            const container = document.getElementById('chatContainer');
+            const div = document.createElement('div');
+            div.className = `message ${role}`;
+            div.innerHTML = `<div class="message-content">${escapeHtml(content)}</div>`;
+            container.appendChild(div);
+            container.scrollTop = container.scrollHeight;
+        }
+
+        function showLoading() {
+            const container = document.getElementById('chatContainer');
+            const div = document.createElement('div');
+            div.className = 'message assistant';
+            div.id = 'loadingIndicator';
+            div.innerHTML = `<div class="message-content"><div class="loading"><span></span><span></span><span></span></div></div>`;
+            container.appendChild(div);
+            container.scrollTop = container.scrollHeight;
+        }
+
+        function hideLoading() {
+            const loading = document.getElementById('loadingIndicator');
+            if (loading) loading.remove();
+        }
+
+        function getAllMessages() {
+            const messages = document.querySelectorAll('.message:not(:last-child)');
+            const result = [];
+
+            messages.forEach(msg => {
+                const role = msg.classList.contains('user') ? 'user' : 'assistant';
+                const content = msg.querySelector('.message-content').textContent;
+                if (content && !msg.querySelector('.loading')) {
+                    result.push({ role, content });
+                }
+            });
+
+            return result;
+        }
+
+        function escapeHtml(text) {
+            const div = document.createElement('div');
+            div.textContent = text;
+            return div.innerHTML;
+        }
+
+        document.getElementById('settingsModal').addEventListener('click', function(e) {
+            if (e.target === this) {
+                closeSettings();
+            }
+        });
+
+        document.getElementById('messageInput').focus();
+    </script>
+</body>
+</html>

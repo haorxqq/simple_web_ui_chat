@@ -1,0 +1,31 @@
+{
+  "server": {
+    "host": "0.0.0.0",
+    "port": 5200,
+    "debug": true
+  },
+  "models": [
+    {
+      "id": "1",
+      "name": "SiliconFlow DeepSeek",
+      "endpoint": "https://api.siliconflow.cn/v1/chat/completions",
+      "model": "deepseek-ai/DeepSeek-V3.2",
+      "apiKey": "yourkey"
+    },
+    {
+      "id": "2",
+      "name": "MiniMax M2.7",
+      "endpoint": "https://api.minimaxi.com/v1/chat/completions",
+      "model": "MiniMax-M2.7",
+      "apiKey": "sk-yourkey"
+    },
+    {
+      "id": "3",
+      "name": "Kimi-K2.6",
+      "endpoint": "https://api.siliconflow.cn/v1/chat/completions",
+      "model": "Pro/moonshotai/Kimi-K2.6",
+      "apiKey": "sk-yourkey"
+    }
+  ],
+  "current_model_id": "2"
+}

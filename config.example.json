@@ -1,31 +1,26 @@
 {
-  "server": {
-    "host": "0.0.0.0",
-    "port": 5200,
-    "debug": true
-  },
   "models": [
     {
       "id": "1",
-      "name": "SiliconFlow DeepSeek",
-      "endpoint": "https://api.siliconflow.cn/v1/chat/completions",
-      "model": "deepseek-ai/DeepSeek-V3.2",
-      "apiKey": "yourkey"
+      "name": "DashScope Qwen",
+      "endpoint": "https://dashscope.aliyuncs.com/compatible-mode/v1/chat/completions",
+      "model": "qwen3.7-max",
+      "apiKey": "sk-yourkey"
     },
     {
       "id": "2",
-      "name": "MiniMax M2.7",
-      "endpoint": "https://api.minimaxi.com/v1/chat/completions",
-      "model": "MiniMax-M2.7",
+      "name": "SiliconFlow DeepSeek",
+      "endpoint": "https://api.siliconflow.cn/v1/chat/completions",
+      "model": "deepseek-ai/DeepSeek-V3.2",
       "apiKey": "sk-yourkey"
     },
     {
       "id": "3",
-      "name": "Kimi-K2.6",
-      "endpoint": "https://api.siliconflow.cn/v1/chat/completions",
-      "model": "Pro/moonshotai/Kimi-K2.6",
+      "name": "MiniMax M2.7",
+      "endpoint": "https://api.minimaxi.com/v1/chat/completions",
+      "model": "MiniMax-M2.7",
       "apiKey": "sk-yourkey"
     }
   ],
-  "current_model_id": "2"
+  "current_model_id": "1"
 }

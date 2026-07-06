@@ -29,3 +29,6 @@ Thumbs.db
 
 # Local config overrides (in case you want to keep a private copy)
 config.local.json
+
+# Real model config with API keys — never commit
+config.json

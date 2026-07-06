@@ -1,95 +1,134 @@
-# Simple Web UI Chat
+# AI Chat + DocGen
 
-> 🪶 **Dead-simple, single-file chat UI for any OpenAI-compatible LLM.**
-> No build tools. No frameworks. No database. Just 4 files.
-
-A minimal self-hosted chat web app — **the whole thing fits in 4 files** and runs with one command. Works with OpenAI, Anthropic, Moonshot/Kimi, SiliconFlow, MiniMax, Ollama, or any OpenAI-compatible endpoint.
-
-## ✨ Why "Simple"?
-
-| Aspect | What "simple" means here |
-|--------|--------------------------|
-| 📁 Files | **4 total**: `server.py` + `index.html` + `config.json` + `requirements.txt` |
-| 🛠️ Frontend | **No build step.** Pure HTML/CSS/JS in a single file. Open it directly works. |
-| � Backend | **~280 lines** of plain Flask. No ORM, no framework magic, no DI containers. |
-| 🗄️ Database | **None.** Config persisted in a JSON file. |
-| 🚀 Deploy | `pip install -r requirements.txt && python server.py`. Done. |
-| 🧠 Mental model | Read all the code in 10 minutes. Hack it in 20. |
-
-## 🎯 Features (kept intentionally minimal)
-
-- 🔌 Manage multiple model configs (add / edit / delete) via the UI
-- 🔄 Switch models from a dropdown in the chat header
-- �️ Image attachments using the OpenAI Vision multimodal format
-- 🔍 One-click endpoint connection test
-- 💾 Config stored server-side in `config.json` (no localStorage)
-
-## 📂 Project Structure
+聊天框 + 文档生成，合体成一个服务：**和 AI 多轮对话，聊完一键把对话整理成 PPTX / PDF / HTML 文档 / 网页幻灯片**，返回下载链接。
 
 ```
-.
-├── server.py          # Flask backend (~280 lines)
-├── index.html         # Single-page frontend (HTML + CSS + JS, no build)
-├── config.json        # Model list & server config
-└── requirements.txt   # 3 Python deps: flask, flask-cors, requests
+浏览器 ── /            聊天页：多轮对话（支持图片附件、多模型切换）
+       ── 📄 生成文件 ──▶ POST /v1/generate_from_chat
+       │                    ① 对话记录 → 当前聊天模型 → 结构化内容 JSON
+       │                    ② 服务端渲染器生成文件（python-pptx / reportlab / HTML 模板）
+       │                    ③ 落盘 + 返回 download_url，文件气泡出现在对话里
+       ── /workbench   工作台：不聊天，直接 prompt / content JSON 出文件
 ```
 
-That's it. **No node_modules. No webpack. No tsconfig. No Dockerfile.**
-
-## 🚀 Quick Start (1 minute)
+## 快速开始
 
 ```bash
-# 1. Install (3 packages only)
 pip install -r requirements.txt
 
-# 2. Edit config.json — fill in at least one model with your API key
+# 配置聊天模型（含 API key，已 gitignore，不会被提交）
+cp config.example.json config.json   # 然后填入你的 key
 
-# 3. Run
-python server.py
+uvicorn app.main:app --host 0.0.0.0 --port 5200
+# 或 ./start.sh
 ```
 
-Open http://localhost:5200 — done.
+打开 http://localhost:5200 —— 聊天，然后点右上角「📄 生成文件」。
 
-## ⚙️ Minimal `config.json` Example
+Docker：
+
+```bash
+docker build -t chat-docgen .
+docker run -p 5200:5200 -v $(pwd)/config.json:/srv/config.json -v docgen-files:/data/files chat-docgen
+```
+
+## 两个页面
+
+| 页面 | 路径 | 用途 |
+|---|---|---|
+| 聊天页 | `/` | 多轮对话打磨想法，聊完把对话一键整理成文件（用当前选中的聊天模型） |
+| 工作台 | `/workbench` | 跳过聊天，直接用一句 prompt 或结构化 content JSON 生成文件 |
+
+## API
+
+### 聊天（移植自 simple_web_ui_chat，Flask → FastAPI）
+
+| Method | Path | 用途 |
+|---|---|---|
+| POST | `/api/chat` | 多轮对话转发到所选 OpenAI 兼容端点（支持图片附件） |
+| POST | `/api/test` | 测试端点连通性 |
+| GET/POST | `/api/models` | 列出 / 新增模型配置 |
+| PUT/DELETE | `/api/models/{id}` | 修改 / 删除模型配置 |
+| PUT | `/api/current-model` | 切换当前模型 |
+
+模型配置持久化在 `config.json`（**含真实 key，已加入 .gitignore，勿提交**）。
+
+### 文档生成（来自 docgen）
+
+**POST `/v1/generate_from_chat`** —— 对话 → 文件（聊天页「生成文件」按钮调用）
 
 ```json
 {
-  "server": { "host": "0.0.0.0", "port": 5200, "debug": true },
-  "models": [
-    {
-      "id": "1",
-      "name": "My Model",
-      "endpoint": "https://api.openai.com/v1/chat/completions",
-      "model": "gpt-4o-mini",
-      "apiKey": "sk-..."
-    }
-  ],
-  "current_model_id": "1"
+  "format": "pptx | pdf | html | slides_html",
+  "messages": [{"role": "user", "content": "..."}, {"role": "assistant", "content": "..."}],
+  "instruction": "可选：控制在5页内，面向管理层",
+  "language": "zh"
 }
 ```
 
-## 📡 API Endpoints
+用 `config.json` 里当前选中的聊天模型把对话提炼成结构化内容，再由服务端渲染成文件。
 
-| Method | Path                  | Purpose                             |
-|--------|-----------------------|-------------------------------------|
-| GET    | `/`                   | Serves the frontend                 |
-| POST   | `/api/chat`           | Forwards chat to the selected model |
-| POST   | `/api/test`           | Test endpoint connectivity          |
-| GET    | `/api/models`         | List all saved models               |
-| POST   | `/api/models`         | Add a new model                     |
-| PUT    | `/api/models/<id>`    | Update a model                      |
-| DELETE | `/api/models/<id>`    | Delete a model                      |
-| PUT    | `/api/current-model`  | Set the currently selected model    |
-| GET    | `/api/health`         | Health check                        |
+**POST `/v1/generate`** —— prompt / content → 文件
 
-## 🖼️ Multimodal Note
+| 字段 | 说明 |
+|---|---|
+| `format` | `pptx` / `pdf` / `html` / `slides_html` |
+| `prompt` | 自然语言需求，走 LLM 生成内容 |
+| `content` | 直接给结构化内容（见 schema），跳过 LLM |
+| `provider` | 可选：`deepseek` / `minimax` / `dashscope` / `siliconflow`（key 走环境变量，见下） |
+| `model` | 可选，覆盖该 provider 默认模型 |
 
-Image attachments are auto-converted to OpenAI Vision format (`type: image_url` with base64 data URI). Vision-capable models (GPT-4o, Claude 3+, Kimi-K2.6, Qwen-VL, etc.) can understand them; text-only models will only see the text prompt.
+返回均为：`{ file_id, filename, format, download_url, content }`；
+**GET `/v1/files/{file_id}?name=xxx`** 下载文件；`/healthz` 健康检查。
 
-## 🔒 Security Note
+## 配置
 
-`config.json` may contain your API keys. **Don't commit real keys to a public repo.** Either add `config.json` to `.gitignore` after you fill it in, or replace keys with placeholders before pushing.
+- **聊天模型**（聊天页 + `generate_from_chat` 用）：`config.json`，可在页面「Settings」里增删改
+- **工作台 provider**（仅 `/v1/generate` 的 prompt 模式用）：环境变量
+  `DEEPSEEK_API_KEY` / `MINIMAX_API_KEY` / `DASHSCOPE_API_KEY` / `SILICONFLOW_API_KEY`、
+  `DOCGEN_DEFAULT_PROVIDER`（默认 `deepseek`）；可放 `.env`（已 gitignore），`./start.sh` 会自动加载
+- 其他：`DOCGEN_FILES_DIR`（生成文件目录，默认 `/tmp/docgen_files`）、`DOCGEN_BASE_URL`（download_url 前缀）、`DOCGEN_PDF_FONT`（PDF 中文字体路径）
 
-## 📜 License
+## 内容 Schema（LLM 与渲染器的契约）
 
-MIT — do whatever you want.
+```json
+{
+  "title": "标题", "subtitle": "副标题", "author": "作者",
+  "sections": [{
+    "heading": "章节/页标题",
+    "paragraphs": ["段落"], "bullets": ["要点"],
+    "table": {"headers": ["列"], "rows": [["值"]]},
+    "stats": [{"value": "87%", "label": "指标"}],
+    "notes": "PPT演讲备注"
+  }]
+}
+```
+
+## 安全设计
+
+- LLM 只输出内容 JSON，不输出任何代码/HTML，渲染逻辑全部服务端固化 → 无任意代码执行面
+- HTML 输出对所有模型文本做转义 → 无 XSS 面
+- 文件 ID 为 uuid4，下载端点校验 ID 格式 → 无路径遍历
+- `config.json` / `.env` 含真实 key，均已 gitignore
+
+## 项目结构
+
+```
+├── app/
+│   ├── main.py            # FastAPI 入口：页面 + 生成/下载端点
+│   ├── chat.py            # 聊天代理 + 模型配置管理 + 对话→结构化内容
+│   ├── llm.py             # 工作台 provider 抽象（OpenAI 兼容端点）
+│   ├── schema.py          # 内容 Schema（LLM 与渲染器的契约）
+│   ├── renderers/         # pptx / pdf / html 渲染器
+│   └── static/
+│       ├── index.html     # 聊天页
+│       └── workbench.html # 文档生成工作台
+├── config.example.json    # 聊天模型配置示例（复制为 config.json 填 key）
+├── requirements.txt
+├── Dockerfile
+└── start.sh
+```
+
+## License
+
+MIT

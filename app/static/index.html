@@ -1,9 +1,9 @@
 <!DOCTYPE html>
-<html lang="en">
+<html lang="zh-CN">
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>AI Chat</title>
+    <title>AI Chat · DocGen</title>
     <style>
         * {
             margin: 0;
@@ -599,6 +599,52 @@
             background: #fee;
             color: #c00;
         }
+
+        .gen-btn {
+            background: #10a37f;
+            color: white;
+            border: 1px solid #10a37f;
+        }
+
+        .gen-btn:hover {
+            background: #0d8a6a;
+        }
+
+        .message.file .file-attachment {
+            margin-top: 10px;
+            background: #f0faf7;
+            border: 1px solid #c9ede2;
+            min-width: 260px;
+        }
+
+        .file-download {
+            flex-shrink: 0;
+            padding: 8px 16px;
+            background: #10a37f;
+            color: white;
+            border-radius: 6px;
+            font-size: 13px;
+            text-decoration: none;
+            transition: background 0.2s;
+        }
+
+        .file-download:hover {
+            background: #0d8a6a;
+        }
+
+        select.form-select {
+            width: 100%;
+            padding: 10px 12px;
+            border: 1px solid #e0e0e0;
+            border-radius: 6px;
+            font-size: 14px;
+            outline: none;
+            background: white;
+        }
+
+        select.form-select:focus {
+            border-color: #10a37f;
+        }
     </style>
 </head>
 <body>
@@ -609,6 +655,9 @@
         </div>
         <div class="header-right">
             <select class="model-selector" id="modelSelector" onchange="onModelSelectChange(event)"></select>
+            <button class="settings-btn gen-btn" onclick="openGenModal()">
+                📄 生成文件
+            </button>
             <button class="settings-btn" onclick="openSettings()">
                 ⚙️ Settings
             </button>
@@ -632,6 +681,35 @@
             <button id="sendButton" onclick="sendMessage()">Send</button>
         </div>
         <div id="attachedFiles"></div>
+    </div>
+
+    <div class="modal-overlay" id="genModal">
+        <div class="modal">
+            <h2>📄 把这段对话整理成文件</h2>
+
+            <div class="form-group">
+                <label>文件格式</label>
+                <select class="form-select" id="genFormat">
+                    <option value="pptx" selected>PPT 演示文稿（.pptx）</option>
+                    <option value="pdf">PDF 文档</option>
+                    <option value="html">网页文档（.html）</option>
+                    <option value="slides_html">网页幻灯片（.html）</option>
+                </select>
+            </div>
+
+            <div class="form-group">
+                <label>补充要求（可选）</label>
+                <input type="text" id="genInstruction" placeholder="例：控制在 5 页内，面向管理层汇报">
+                <small>模型会提炼对话中的结论和成果，而不是逐句复述。</small>
+            </div>
+
+            <div class="test-result" id="genHint"></div>
+
+            <div class="btn-group">
+                <button class="btn btn-primary" id="genConfirmBtn" onclick="generateFileFromChat()">生成</button>
+                <button class="btn btn-secondary" onclick="closeGenModal()">取消</button>
+            </div>
+        </div>
     </div>
 
     <div class="modal-overlay" id="settingsModal">
@@ -1121,6 +1199,7 @@
             const result = [];
 
             messages.forEach(msg => {
+                if (msg.classList.contains('error') || msg.classList.contains('file')) return;
                 const role = msg.classList.contains('user') ? 'user' : 'assistant';
                 const content = msg.querySelector('.message-content').textContent;
                 if (content && !msg.querySelector('.loading')) {
@@ -1129,6 +1208,111 @@
             });
 
             return result;
+        }
+
+        // ==================== 对话 → 生成文件 ====================
+
+        const FORMAT_LABELS = {
+            pptx: 'PPT 演示文稿',
+            pdf: 'PDF 文档',
+            html: '网页文档',
+            slides_html: '网页幻灯片'
+        };
+
+        function collectChatMessages() {
+            const result = [];
+            document.querySelectorAll('.message').forEach(msg => {
+                if (msg.classList.contains('error') || msg.classList.contains('file') || msg.querySelector('.loading')) return;
+                const role = msg.classList.contains('user') ? 'user' : 'assistant';
+                const content = msg.querySelector('.message-content').textContent;
+                if (content) result.push({ role, content });
+            });
+            return result;
+        }
+
+        function setGenHint(type, msg) {
+            const hint = document.getElementById('genHint');
+            hint.className = 'test-result' + (type ? ' ' + type : '');
+            hint.textContent = msg || '';
+        }
+
+        function openGenModal() {
+            setGenHint('', '');
+            const empty = collectChatMessages().length === 0;
+            document.getElementById('genConfirmBtn').disabled = empty;
+            if (empty) setGenHint('error', '对话还是空的，先聊几句再来生成文件。');
+            document.getElementById('genModal').classList.add('active');
+        }
+
+        function closeGenModal() {
+            document.getElementById('genModal').classList.remove('active');
+        }
+
+        async function generateFileFromChat() {
+            const messages = collectChatMessages();
+            if (messages.length === 0) return;
+            const format = document.getElementById('genFormat').value;
+            const instruction = document.getElementById('genInstruction').value.trim();
+            closeGenModal();
+            showFileLoading();
+
+            try {
+                const res = await fetch('/v1/generate_from_chat', {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({ format, messages, instruction })
+                });
+                const data = await res.json();
+                hideFileLoading();
+                if (!res.ok) {
+                    const detail = typeof data.detail === 'string' ? data.detail : JSON.stringify(data.detail);
+                    addMessage('文件生成失败：' + (detail || 'HTTP ' + res.status), 'error');
+                    return;
+                }
+                addFileMessage(data);
+            } catch (e) {
+                hideFileLoading();
+                addMessage('文件生成失败：' + e.message, 'error');
+            }
+        }
+
+        function addFileMessage(r) {
+            const container = document.getElementById('chatContainer');
+            const url = `/v1/files/${r.file_id}?name=${encodeURIComponent(r.filename)}`;
+            const label = FORMAT_LABELS[r.format] || r.format;
+            const pages = (r.content && r.content.sections) ? r.content.sections.length : 0;
+
+            const div = document.createElement('div');
+            div.className = 'message assistant file';
+            div.innerHTML = `
+                <div class="message-content">
+                    <div>已把对话整理成${escapeHtml(label)}${pages ? `（${pages} 页/节）` : ''}：</div>
+                    <div class="file-attachment">
+                        <div class="file-icon">📄</div>
+                        <div class="file-info">
+                            <div class="file-name">${escapeHtml(r.filename)}</div>
+                            <div class="file-size">${escapeHtml(label)}</div>
+                        </div>
+                        <a class="file-download" href="${url}" download="${escapeHtml(r.filename)}">下载</a>
+                    </div>
+                </div>`;
+            container.appendChild(div);
+            container.scrollTop = container.scrollHeight;
+        }
+
+        function showFileLoading() {
+            const container = document.getElementById('chatContainer');
+            const div = document.createElement('div');
+            div.className = 'message assistant';
+            div.id = 'fileLoadingIndicator';
+            div.innerHTML = `<div class="message-content"><div class="loading">正在整理对话并生成文件…<span></span><span></span><span></span></div></div>`;
+            container.appendChild(div);
+            container.scrollTop = container.scrollHeight;
+        }
+
+        function hideFileLoading() {
+            const loading = document.getElementById('fileLoadingIndicator');
+            if (loading) loading.remove();
         }
 
         function escapeHtml(text) {
@@ -1140,6 +1324,12 @@
         document.getElementById('settingsModal').addEventListener('click', function(e) {
             if (e.target === this) {
                 closeSettings();
+            }
+        });
+
+        document.getElementById('genModal').addEventListener('click', function(e) {
+            if (e.target === this) {
+                closeGenModal();
             }
         });
 

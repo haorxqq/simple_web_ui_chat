@@ -1,0 +1,484 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>DocGen · 文档生成工作台</title>
+<style>
+  :root {
+    --desk: #e7e9e2;          /* 制图桌灰绿 */
+    --paper: #fffdf9;
+    --ink: #23262b;
+    --ink-soft: #5c6160;
+    --line: #c9ccc2;
+    --indigo: #33439c;        /* 操作靛蓝 */
+    --indigo-deep: #273377;
+    --seal: #bf3a2b;          /* 印泥红 */
+    --ok-bg: #eef0e9;
+    --radius: 10px;
+    --font-body: -apple-system, "PingFang SC", "Microsoft YaHei", "Noto Sans SC", sans-serif;
+    --font-display: "Songti SC", "STSong", "SimSun", Georgia, serif;
+    --font-mono: ui-monospace, "SF Mono", "Cascadia Mono", Menlo, monospace;
+  }
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  html { -webkit-text-size-adjust: 100%; }
+  body {
+    font-family: var(--font-body);
+    background: var(--desk);
+    color: var(--ink);
+    min-height: 100vh;
+    font-size: 15px;
+    line-height: 1.6;
+  }
+  a { color: var(--indigo); }
+  :focus-visible { outline: 2px solid var(--indigo); outline-offset: 2px; }
+
+  /* ── 页头 ─────────────────────────── */
+  header {
+    display: flex; align-items: baseline; gap: 14px; flex-wrap: wrap;
+    padding: 26px 34px 20px;
+    border-bottom: 1px solid var(--line);
+  }
+  header h1 {
+    font-family: var(--font-display);
+    font-size: 26px; font-weight: 700; letter-spacing: .02em;
+  }
+  header h1 span { color: var(--seal); }
+  header .sub { color: var(--ink-soft); font-size: 14px; }
+  header .health {
+    margin-left: auto; font-family: var(--font-mono); font-size: 12px;
+    color: var(--ink-soft); display: flex; align-items: center; gap: 7px;
+  }
+  header .health .dot {
+    width: 8px; height: 8px; border-radius: 50%;
+    background: #9aa39b;
+  }
+  header .health.up .dot { background: #3e8e5a; }
+  header .health.down .dot { background: var(--seal); }
+
+  /* ── 主区两栏 ─────────────────────── */
+  main {
+    display: grid; grid-template-columns: 400px minmax(0, 1fr);
+    gap: 30px; padding: 28px 34px 60px; max-width: 1280px; margin: 0 auto;
+  }
+  @media (max-width: 900px) {
+    main { grid-template-columns: 1fr; padding: 20px 16px 48px; }
+    header { padding: 20px 16px 14px; }
+  }
+
+  /* ── 控制台 ───────────────────────── */
+  .panel { display: flex; flex-direction: column; gap: 22px; }
+  .field-label {
+    font-size: 12px; font-weight: 600; letter-spacing: .12em;
+    color: var(--ink-soft); text-transform: uppercase;
+    margin-bottom: 8px;
+  }
+
+  /* 格式卡片：图形即输出物的真实形状 */
+  .formats { display: grid; grid-template-columns: repeat(4, 1fr); gap: 8px; }
+  @media (max-width: 480px) { .formats { grid-template-columns: repeat(2, 1fr); } }
+  .fmt {
+    border: 1px solid var(--line); border-radius: var(--radius);
+    background: var(--paper); cursor: pointer; padding: 12px 6px 10px;
+    display: flex; flex-direction: column; align-items: center; gap: 8px;
+    font: inherit; font-size: 12.5px; color: var(--ink-soft);
+    transition: border-color .15s, box-shadow .15s;
+  }
+  .fmt:hover { border-color: var(--indigo); }
+  .fmt[aria-pressed="true"] {
+    border-color: var(--indigo); color: var(--ink);
+    box-shadow: inset 0 0 0 1px var(--indigo);
+  }
+  .fmt .glyph {
+    border: 1.5px solid currentColor; border-radius: 2px;
+    display: flex; align-items: center; justify-content: center;
+    font-family: var(--font-mono); font-size: 9px; letter-spacing: 0;
+  }
+  .fmt[aria-pressed="true"] .glyph { color: var(--indigo); }
+  .glyph.landscape { width: 36px; height: 22px; }
+  .glyph.portrait  { width: 24px; height: 32px; }
+  .glyph .dots { display: flex; gap: 3px; }
+  .glyph .dots i { width: 4px; height: 4px; border-radius: 50%; background: currentColor; opacity: .45; }
+  .glyph .dots i:first-child { opacity: 1; }
+
+  /* 模式页签 */
+  .tabs { display: flex; border: 1px solid var(--line); border-radius: var(--radius); overflow: hidden; background: var(--paper); }
+  .tabs button {
+    flex: 1; padding: 9px 0; font: inherit; font-size: 13.5px;
+    border: 0; background: transparent; cursor: pointer; color: var(--ink-soft);
+  }
+  .tabs button[aria-selected="true"] {
+    background: var(--indigo); color: #fff; font-weight: 600;
+  }
+  .mode-hint { font-size: 12.5px; color: var(--ink-soft); margin-top: 7px; }
+
+  textarea, select, input[type=text] {
+    width: 100%; font: inherit; color: var(--ink);
+    border: 1px solid var(--line); border-radius: var(--radius);
+    background: var(--paper); padding: 10px 12px;
+  }
+  textarea { resize: vertical; min-height: 130px; }
+  textarea#content-input { font-family: var(--font-mono); font-size: 12.5px; min-height: 220px; }
+  textarea:focus, select:focus, input:focus { border-color: var(--indigo); outline: none; }
+
+  .row2 { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+
+  .generate {
+    font: inherit; font-size: 15.5px; font-weight: 600; color: #fff;
+    background: var(--indigo); border: 0; border-radius: var(--radius);
+    padding: 13px 0; cursor: pointer; letter-spacing: .04em;
+    transition: background .15s;
+  }
+  .generate:hover { background: var(--indigo-deep); }
+  .generate:disabled { background: #9aa0b8; cursor: wait; }
+
+  .error {
+    display: none; border: 1px solid var(--seal); border-radius: var(--radius);
+    background: #f7ece9; color: #7c2418; padding: 11px 13px; font-size: 13.5px;
+    white-space: pre-wrap; word-break: break-all;
+  }
+  .error.show { display: block; }
+
+  /* ── 结果区：纸张 ─────────────────── */
+  .stage { min-height: 480px; }
+  .stage-head {
+    display: flex; align-items: center; gap: 12px; margin-bottom: 14px;
+    min-height: 38px;
+  }
+  .stage-head .filename { font-family: var(--font-mono); font-size: 13px; color: var(--ink-soft); word-break: break-all; }
+  .download {
+    display: none; margin-left: auto; flex-shrink: 0;
+    background: var(--ink); color: #fff; text-decoration: none;
+    font-size: 13.5px; font-weight: 600; border-radius: 8px; padding: 8px 18px;
+  }
+  .download:hover { background: #000; }
+  .download.show { display: inline-block; }
+
+  .sheet {
+    position: relative;
+    background: var(--paper); border: 1px solid var(--line); border-radius: 4px;
+    box-shadow: 0 1px 3px rgba(35,38,43,.08), 0 12px 28px -18px rgba(35,38,43,.35);
+    padding: 46px 50px 52px; min-height: 460px;
+  }
+  @media (max-width: 600px) { .sheet { padding: 30px 22px 40px; } }
+
+  /* 空态 */
+  .sheet.empty { border-style: dashed; background: transparent; box-shadow: none;
+    display: flex; align-items: center; justify-content: center; }
+  .empty-msg { text-align: center; color: var(--ink-soft); max-width: 300px; }
+  .empty-msg .mark { font-family: var(--font-display); font-size: 40px; color: var(--line); line-height: 1; margin-bottom: 12px; }
+  .empty-msg p { font-size: 13.5px; }
+
+  /* 加载态 */
+  .sheet.loading .bar {
+    height: 13px; border-radius: 3px; background: #e3e1da; margin-bottom: 14px;
+    animation: pulse 1.2s ease-in-out infinite;
+  }
+  .sheet.loading .bar.w40 { width: 40%; height: 22px; margin-bottom: 26px; }
+  .sheet.loading .bar.w85 { width: 85%; }
+  .sheet.loading .bar.w70 { width: 70%; }
+  .sheet.loading .bar.w60 { width: 60%; }
+  @keyframes pulse { 50% { opacity: .45; } }
+
+  /* 文档内容排版（衬线，像一页真的纸） */
+  .doc h2 {
+    font-family: var(--font-display); font-size: 26px; font-weight: 700;
+    line-height: 1.35; margin-bottom: 4px;
+  }
+  .doc .subtitle { color: var(--ink-soft); font-size: 14.5px; margin-bottom: 6px; }
+  .doc .meta { font-family: var(--font-mono); font-size: 11.5px; color: var(--ink-soft); margin-bottom: 26px; }
+  .doc hr { border: 0; border-top: 1px solid var(--line); margin: 22px 0; }
+  .doc h3 {
+    font-family: var(--font-display); font-size: 17.5px; font-weight: 700; margin: 22px 0 9px;
+  }
+  .doc h3::before { content: "§ "; color: var(--seal); font-weight: 400; }
+  .doc p { margin-bottom: 9px; font-size: 14.5px; }
+  .doc ul { margin: 4px 0 10px 20px; }
+  .doc li { margin-bottom: 4px; font-size: 14.5px; }
+  .doc li::marker { color: var(--indigo); }
+  .doc .stats { display: flex; flex-wrap: wrap; gap: 10px; margin: 12px 0; }
+  .doc .stat {
+    border: 1px solid var(--line); border-left: 3px solid var(--indigo);
+    border-radius: 6px; padding: 8px 14px; background: var(--ok-bg);
+  }
+  .doc .stat b { display: block; font-size: 19px; font-family: var(--font-display); }
+  .doc .stat span { font-size: 12px; color: var(--ink-soft); }
+  .doc table { border-collapse: collapse; margin: 12px 0; width: 100%; font-size: 13.5px; }
+  .doc th, .doc td { border: 1px solid var(--line); padding: 6px 11px; text-align: left; }
+  .doc th { background: var(--ok-bg); font-weight: 600; }
+  .doc .notes { font-size: 12.5px; color: var(--ink-soft); border-left: 2px solid var(--line); padding-left: 10px; margin: 8px 0; }
+
+  /* 印章 */
+  .seal-stamp {
+    position: absolute; top: 26px; right: 30px;
+    width: 78px; height: 78px; border: 3px solid var(--seal); border-radius: 9px;
+    display: grid; grid-template-columns: 1fr 1fr; place-items: center;
+    font-family: var(--font-display); font-weight: 700; font-size: 24px; color: var(--seal);
+    transform: rotate(-8deg); opacity: .88;
+    padding: 6px; line-height: 1;
+    animation: stamp .35s cubic-bezier(.2, 2.2, .5, 1) both;
+    pointer-events: none;
+    mix-blend-mode: multiply;
+  }
+  @keyframes stamp {
+    from { transform: rotate(-8deg) scale(2.1); opacity: 0; }
+    to   { transform: rotate(-8deg) scale(1);   opacity: .88; }
+  }
+  @media (prefers-reduced-motion: reduce) {
+    .seal-stamp { animation: none; }
+    .sheet.loading .bar { animation: none; opacity: .6; }
+  }
+</style>
+</head>
+<body>
+
+<header>
+  <h1>DocGen<span>◆</span></h1>
+  <div class="sub">文档生成工作台 —— 一段描述，一份文件</div>
+  <div class="health" id="health"><span class="dot"></span><span id="health-text">连接服务中…</span></div>
+</header>
+
+<main>
+  <!-- 左：控制台 -->
+  <form class="panel" id="form">
+    <section>
+      <div class="field-label">输出格式</div>
+      <div class="formats" id="formats">
+        <button type="button" class="fmt" data-fmt="pptx" aria-pressed="true">
+          <span class="glyph landscape">PPT</span>演示文稿
+        </button>
+        <button type="button" class="fmt" data-fmt="pdf" aria-pressed="false">
+          <span class="glyph portrait">PDF</span>PDF 文档
+        </button>
+        <button type="button" class="fmt" data-fmt="html" aria-pressed="false">
+          <span class="glyph portrait">&lt;/&gt;</span>网页文档
+        </button>
+        <button type="button" class="fmt" data-fmt="slides_html" aria-pressed="false">
+          <span class="glyph landscape"><span class="dots"><i></i><i></i><i></i></span></span>网页幻灯片
+        </button>
+      </div>
+    </section>
+
+    <section>
+      <div class="field-label">内容来源</div>
+      <div class="tabs" role="tablist">
+        <button type="button" role="tab" id="tab-prompt" aria-selected="true">自然语言描述</button>
+        <button type="button" role="tab" id="tab-content" aria-selected="false">结构化内容 JSON</button>
+      </div>
+      <div style="margin-top:10px">
+        <textarea id="prompt-input" placeholder="例：为销售团队生成一份 5 页的 ThinkShield 安全服务介绍，面向制造业客户，包含方案价值和案例数据表格"></textarea>
+        <textarea id="content-input" hidden spellcheck="false"></textarea>
+      </div>
+      <div class="mode-hint" id="mode-hint">由所选模型生成文档内容，再由服务端渲染成文件。</div>
+    </section>
+
+    <section id="llm-opts">
+      <div class="field-label">模型服务</div>
+      <div class="row2">
+        <select id="provider" aria-label="Provider"><option value="">默认 provider</option></select>
+        <input type="text" id="model" placeholder="模型名（留空用默认）" aria-label="模型名">
+      </div>
+    </section>
+
+    <button class="generate" id="generate" type="submit">生成文件</button>
+    <div class="error" id="error" role="alert"></div>
+  </form>
+
+  <!-- 右：纸张结果区 -->
+  <section class="stage">
+    <div class="stage-head">
+      <span class="filename" id="filename"></span>
+      <a class="download" id="download" href="#" download>下载文件</a>
+    </div>
+    <div class="sheet empty" id="sheet">
+      <div class="empty-msg">
+        <div class="mark">文</div>
+        <p>生成的文档会在这张纸上展开预览。<br>选择格式、写下需求，点击「生成文件」。</p>
+      </div>
+    </div>
+  </section>
+</main>
+
+<script>
+(function () {
+  "use strict";
+  var $ = function (s) { return document.querySelector(s); };
+  var state = { fmt: "pptx", mode: "prompt" };
+
+  var CONTENT_EXAMPLE = {
+    title: "客户方案摘要",
+    subtitle: "面向制造业客户",
+    sections: [{
+      heading: "推荐方案",
+      paragraphs: ["基于现状评估，建议分两期推进安全服务落地。"],
+      bullets: ["方案A：整机安全托管", "方案B：终端检测与响应"],
+      stats: [{ value: "42%", label: "预期转化提升" }],
+      table: { headers: ["阶段", "周期", "预算"], rows: [["一期", "6 周", "30 万"], ["二期", "10 周", "55 万"]] }
+    }]
+  };
+  $("#content-input").value = JSON.stringify(CONTENT_EXAMPLE, null, 2);
+
+  /* 健康检查 */
+  fetch("/healthz").then(function (r) { return r.json(); }).then(function (h) {
+    $("#health").classList.add("up");
+    $("#health-text").textContent = "服务正常 · 默认 " + h.default_provider;
+    h.providers.forEach(function (p) {
+      var o = document.createElement("option");
+      o.value = p;
+      o.textContent = p + (p === h.default_provider ? "（默认）" : "");
+      $("#provider").appendChild(o);
+    });
+  }).catch(function () {
+    $("#health").classList.add("down");
+    $("#health-text").textContent = "服务未连接";
+  });
+
+  /* 格式卡片 */
+  $("#formats").addEventListener("click", function (e) {
+    var btn = e.target.closest(".fmt");
+    if (!btn) return;
+    state.fmt = btn.dataset.fmt;
+    document.querySelectorAll(".fmt").forEach(function (b) {
+      b.setAttribute("aria-pressed", b === btn ? "true" : "false");
+    });
+  });
+
+  /* 模式页签 */
+  function setMode(mode) {
+    state.mode = mode;
+    var isPrompt = mode === "prompt";
+    $("#tab-prompt").setAttribute("aria-selected", isPrompt);
+    $("#tab-content").setAttribute("aria-selected", !isPrompt);
+    $("#prompt-input").hidden = !isPrompt;
+    $("#content-input").hidden = isPrompt;
+    $("#llm-opts").style.display = isPrompt ? "" : "none";
+    $("#mode-hint").textContent = isPrompt
+      ? "由所选模型生成文档内容，再由服务端渲染成文件。"
+      : "直接提交结构化内容，跳过模型，立即渲染 —— 无需 API Key。";
+  }
+  $("#tab-prompt").addEventListener("click", function () { setMode("prompt"); });
+  $("#tab-content").addEventListener("click", function () { setMode("content"); });
+
+  /* 提交 */
+  $("#form").addEventListener("submit", function (e) {
+    e.preventDefault();
+    var err = $("#error");
+    err.classList.remove("show");
+
+    var body = { format: state.fmt };
+    if (state.mode === "prompt") {
+      var p = $("#prompt-input").value.trim();
+      if (!p) { return showError("请先写下你想生成什么。"); }
+      body.prompt = p;
+      if ($("#provider").value) body.provider = $("#provider").value;
+      if ($("#model").value.trim()) body.model = $("#model").value.trim();
+    } else {
+      try { body.content = JSON.parse($("#content-input").value); }
+      catch (ex) { return showError("JSON 解析失败：" + ex.message); }
+    }
+
+    setLoading(true);
+    fetch("/v1/generate", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify(body)
+    }).then(function (r) {
+      return r.json().then(function (data) {
+        if (!r.ok) throw new Error(data.detail ? JSON.stringify(data.detail).replace(/^"|"$/g, "") : "HTTP " + r.status);
+        return data;
+      });
+    }).then(renderResult).catch(function (ex) {
+      showError(ex.message);
+      resetSheet();
+    }).finally(function () { setLoading(false); });
+  });
+
+  function showError(msg) { var e = $("#error"); e.textContent = msg; e.classList.add("show"); }
+
+  function setLoading(on) {
+    $("#generate").disabled = on;
+    $("#generate").textContent = on ? "正在生成…" : "生成文件";
+    if (on) {
+      var sheet = $("#sheet");
+      sheet.className = "sheet loading";
+      sheet.innerHTML = '<div class="bar w40"></div><div class="bar w85"></div><div class="bar w70"></div><div class="bar w60"></div><div class="bar w85"></div><div class="bar w70"></div>';
+      $("#download").classList.remove("show");
+      $("#filename").textContent = "";
+    }
+  }
+
+  function resetSheet() {
+    var sheet = $("#sheet");
+    sheet.className = "sheet empty";
+    sheet.innerHTML = '<div class="empty-msg"><div class="mark">文</div><p>生成的文档会在这张纸上展开预览。<br>选择格式、写下需求，点击「生成文件」。</p></div>';
+  }
+
+  /* 结果渲染：纯 DOM API，文本全走 textContent，无注入面 */
+  function el(tag, cls, text) {
+    var n = document.createElement(tag);
+    if (cls) n.className = cls;
+    if (text != null) n.textContent = text;
+    return n;
+  }
+
+  function renderResult(r) {
+    var url = "/v1/files/" + r.file_id + "?name=" + encodeURIComponent(r.filename);
+    var dl = $("#download");
+    dl.href = url;
+    dl.setAttribute("download", r.filename);
+    dl.classList.add("show");
+    $("#filename").textContent = r.filename;
+
+    var sheet = $("#sheet");
+    sheet.className = "sheet";
+    sheet.innerHTML = "";
+
+    var stamp = el("div", "seal-stamp");
+    stamp.setAttribute("aria-hidden", "true");
+    ["生", "成", "完", "毕"].forEach(function (ch) { stamp.appendChild(el("span", null, ch)); });
+    sheet.appendChild(stamp);
+
+    var doc = el("div", "doc");
+    var c = r.content || {};
+    doc.appendChild(el("h2", null, c.title || "(无标题)"));
+    if (c.subtitle) doc.appendChild(el("div", "subtitle", c.subtitle));
+    doc.appendChild(el("div", "meta", r.format.toUpperCase() + " · " + (c.author || "DocGen") + " · " + new Date().toLocaleDateString("zh-CN")));
+
+    (c.sections || []).forEach(function (s, i) {
+      if (i > 0) doc.appendChild(el("hr"));
+      if (s.heading) doc.appendChild(el("h3", null, s.heading));
+      (s.paragraphs || []).forEach(function (t) { doc.appendChild(el("p", null, t)); });
+      if (s.bullets && s.bullets.length) {
+        var ul = el("ul");
+        s.bullets.forEach(function (b) { ul.appendChild(el("li", null, b)); });
+        doc.appendChild(ul);
+      }
+      if (s.stats && s.stats.length) {
+        var row = el("div", "stats");
+        s.stats.forEach(function (st) {
+          var box = el("div", "stat");
+          box.appendChild(el("b", null, st.value));
+          box.appendChild(el("span", null, st.label));
+          row.appendChild(box);
+        });
+        doc.appendChild(row);
+      }
+      if (s.table && s.table.headers) {
+        var tb = el("table"), tr = el("tr");
+        s.table.headers.forEach(function (h) { tr.appendChild(el("th", null, h)); });
+        tb.appendChild(tr);
+        (s.table.rows || []).forEach(function (cells) {
+          var row2 = el("tr");
+          cells.forEach(function (cell) { row2.appendChild(el("td", null, cell)); });
+          tb.appendChild(row2);
+        });
+        doc.appendChild(tb);
+      }
+      if (s.notes) doc.appendChild(el("div", "notes", "备注：" + s.notes));
+    });
+    sheet.appendChild(doc);
+  }
+})();
+</script>
+</body>
+</html>

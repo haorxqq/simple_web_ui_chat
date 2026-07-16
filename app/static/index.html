@@ -677,7 +677,7 @@
                 📎
                 <input type="file" id="fileInput" multiple onchange="handleFileSelect(event)">
             </label>
-            <input type="text" id="messageInput" placeholder="Type a message..." onkeypress="handleKeyPress(event)">
+            <input type="text" id="messageInput" placeholder="Type a message..." autocomplete="off" onkeypress="handleKeyPress(event)">
             <button id="sendButton" onclick="sendMessage()">Send</button>
         </div>
         <div id="attachedFiles"></div>
@@ -741,24 +741,24 @@
 
                 <div class="form-group">
                     <label>Model Name</label>
-                    <input type="text" id="configName" placeholder="e.g. GPT-4, Claude, DeepSeek">
+                    <input type="text" id="configName" placeholder="e.g. GPT-4, Claude, DeepSeek" autocomplete="off">
                 </div>
 
                 <div class="form-group">
                     <label>API Endpoint</label>
-                    <input type="text" id="configEndpoint" placeholder="https://api.example.com/v1/chat/completions">
+                    <input type="text" id="configEndpoint" placeholder="https://api.example.com/v1/chat/completions" autocomplete="off">
                     <small>The API address for the model</small>
                 </div>
 
                 <div class="form-group">
                     <label>Model ID</label>
-                    <input type="text" id="configModel" placeholder="deepseek-ai/DeepSeek-V3.2">
+                    <input type="text" id="configModel" placeholder="deepseek-ai/DeepSeek-V3.2" autocomplete="off">
                     <small>The model parameter in API requests</small>
                 </div>
 
                 <div class="form-group">
                     <label>API Key</label>
-                    <input type="password" id="configApiKey" placeholder="sk-...">
+                    <input type="password" id="configApiKey" placeholder="sk-..." autocomplete="new-password">
                     <small>Leave empty to use the key from config file</small>
                 </div>
 

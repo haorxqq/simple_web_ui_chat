@@ -4,7 +4,7 @@ cd "$(dirname "$0")"
 if [ -f .env ]; then
   set -a; source .env; set +a
 fi
-PORT="${PORT:-5200}"
+PORT="${PORT:-9020}"
 PY="python3"
 [ -x .venv/bin/uvicorn ] && exec .venv/bin/uvicorn app.main:app --host 0.0.0.0 --port "$PORT" --reload
 exec $PY -m uvicorn app.main:app --host 0.0.0.0 --port "$PORT" --reload

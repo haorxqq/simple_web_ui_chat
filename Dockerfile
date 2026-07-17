@@ -10,5 +10,5 @@ COPY config.example.json .
 # 运行时挂载真实配置：-v $(pwd)/config.json:/srv/config.json
 ENV DOCGEN_FILES_DIR=/data/files
 VOLUME /data/files
-EXPOSE 5200
-CMD ["uvicorn", "app.main:app", "--host", "0.0.0.0", "--port", "5200"]
+EXPOSE 9020
+CMD ["uvicorn", "app.main:app", "--host", "0.0.0.0", "--port", "9020"]

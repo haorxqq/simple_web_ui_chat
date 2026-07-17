@@ -19,17 +19,17 @@ pip install -r requirements.txt
 # 配置聊天模型（含 API key，已 gitignore，不会被提交）
 cp config.example.json config.json   # 然后填入你的 key
 
-uvicorn app.main:app --host 0.0.0.0 --port 5200
+uvicorn app.main:app --host 0.0.0.0 --port 9020
 # 或 ./start.sh
 ```
 
-打开 http://localhost:5200 —— 聊天，然后点右上角「📄 生成文件」。
+打开 http://localhost:9020 —— 聊天，然后点右上角「📄 生成文件」。
 
 Docker：
 
 ```bash
 docker build -t chat-docgen .
-docker run -p 5200:5200 -v $(pwd)/config.json:/srv/config.json -v docgen-files:/data/files chat-docgen
+docker run -p 9020:9020 -v $(pwd)/config.json:/srv/config.json -v docgen-files:/data/files chat-docgen
 ```
 
 ## 两个页面

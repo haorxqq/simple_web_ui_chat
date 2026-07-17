@@ -311,6 +311,33 @@
             border-color: #10a37f;
         }
 
+        .apikey-wrap {
+            position: relative;
+        }
+
+        .apikey-wrap input {
+            padding-right: 40px;
+            -webkit-text-security: disc;
+        }
+
+        .apikey-wrap input.reveal {
+            -webkit-text-security: none;
+        }
+
+        .apikey-toggle {
+            position: absolute;
+            right: 8px;
+            top: 50%;
+            transform: translateY(-50%);
+            background: none;
+            border: none;
+            cursor: pointer;
+            font-size: 16px;
+            padding: 4px;
+            line-height: 1;
+            color: #666;
+        }
+
         .form-group small {
             display: block;
             font-size: 12px;
@@ -758,7 +785,10 @@
 
                 <div class="form-group">
                     <label>API Key</label>
-                    <input type="password" id="configApiKey" placeholder="sk-..." autocomplete="new-password">
+                    <div class="apikey-wrap">
+                        <input type="text" id="configApiKey" placeholder="sk-..." autocomplete="off" spellcheck="false">
+                        <button type="button" class="apikey-toggle" id="apiKeyToggle" onclick="toggleApiKeyVisibility()">👁</button>
+                    </div>
                     <small>Leave empty to use the key from config file</small>
                 </div>
 
@@ -935,6 +965,13 @@
                     </div>
                 </div>
             `).join('');
+        }
+
+        function toggleApiKeyVisibility() {
+            const input = document.getElementById('configApiKey');
+            const btn = document.getElementById('apiKeyToggle');
+            const revealed = input.classList.toggle('reveal');
+            btn.textContent = revealed ? '🙈' : '👁';
         }
 
         async function selectModel(id) {

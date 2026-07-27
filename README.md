@@ -45,7 +45,7 @@ docker run -p 9020:9020 -v $(pwd)/config.json:/srv/config.json -v docgen-files:/
 
 | Method | Path | 用途 |
 |---|---|---|
-| POST | `/api/chat` | 多轮对话转发到所选 OpenAI 兼容端点（支持图片附件） |
+| POST | `/api/chat` | 多轮对话转发到所选 OpenAI 兼容端点（支持图片附件、`webSearch:true` 时启用联网搜索 tool-calling） |
 | POST | `/api/test` | 测试端点连通性 |
 | GET/POST | `/api/models` | 列出 / 新增模型配置 |
 | PUT/DELETE | `/api/models/{id}` | 修改 / 删除模型配置 |
@@ -88,6 +88,7 @@ docker run -p 9020:9020 -v $(pwd)/config.json:/srv/config.json -v docgen-files:/
   `DEEPSEEK_API_KEY` / `MINIMAX_API_KEY` / `DASHSCOPE_API_KEY` / `SILICONFLOW_API_KEY`、
   `DOCGEN_DEFAULT_PROVIDER`（默认 `deepseek`）；可放 `.env`（已 gitignore），`./start.sh` 会自动加载
 - 其他：`DOCGEN_FILES_DIR`（生成文件目录，默认 `/tmp/docgen_files`）、`DOCGEN_BASE_URL`（download_url 前缀）、`DOCGEN_PDF_FONT`（PDF 中文字体路径）
+- **联网搜索**（聊天页输入框旁 🌐 按钮）：`TAVILY_API_KEY`，[tavily.com](https://tavily.com) 注册后在控制台获取，放入 `.env`。未配置时点击 🌐 发送会报错提示去配置
 
 ## 内容 Schema（LLM 与渲染器的契约）
 
@@ -118,6 +119,7 @@ docker run -p 9020:9020 -v $(pwd)/config.json:/srv/config.json -v docgen-files:/
 │   ├── main.py            # FastAPI 入口：页面 + 生成/下载端点
 │   ├── chat.py            # 聊天代理 + 模型配置管理 + 对话→结构化内容
 │   ├── llm.py             # 工作台 provider 抽象（OpenAI 兼容端点）
+│   ├── websearch.py       # 联网搜索工具（Tavily），供 /api/chat 的 tool-calling 调用
 │   ├── schema.py          # 内容 Schema（LLM 与渲染器的契约）
 │   ├── renderers/         # pptx / pdf / html 渲染器
 │   └── static/

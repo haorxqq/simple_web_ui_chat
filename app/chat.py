@@ -16,6 +16,7 @@ from fastapi import APIRouter, HTTPException
 
 from .llm import SYSTEM_PROMPT, _strip_code_fence
 from .schema import DocumentContent
+from .websearch import WEB_SEARCH_TOOL, is_configured as web_search_configured, web_search
 
 router = APIRouter()
 
@@ -93,37 +94,77 @@ def health():
     return {"status": "ok", "message": "chat backend is running"}
 
 
+MAX_TOOL_ROUNDS = 3
+
+
 @router.post("/api/chat")
 def chat(payload: dict):
     messages = payload.get("messages", [])
     files = payload.get("files", [])
+    use_web_search = bool(payload.get("webSearch"))
     endpoint, api_key, model = _resolve(payload.get("config", {}))
 
     if not endpoint:
         raise HTTPException(status_code=400, detail="API endpoint is required")
     if not model:
         raise HTTPException(status_code=400, detail="Model ID is required")
+    if use_web_search and not web_search_configured():
+        raise HTTPException(status_code=400, detail="联网搜索未配置：请在服务端设置环境变量 TAVILY_API_KEY")
 
     if files and messages and messages[-1].get("role") == "user":
         messages[-1]["content"] = _multimodal_content(messages[-1].get("content", ""), files)
 
+    tools = [WEB_SEARCH_TOOL] if use_web_search else None
+    if use_web_search:
+        # 用户主动打开了搜索开关：强提示模型使用 web_search，而不是用 tool_choice
+        # 强制调用 —— 部分模型（如千问 thinking 模式）不支持把 tool_choice 设为具体函数。
+        messages = [{
+            "role": "system",
+            "content": "用户已开启联网搜索模式。除非用户的问题明显与实时/最新信息无关，"
+                       "否则请先调用 web_search 工具获取最新信息，再基于结果回答。",
+        }] + messages
+
     try:
-        resp = requests.post(
-            endpoint,
-            json={"model": model, "messages": messages, "stream": False},
-            headers=_headers(api_key),
-            timeout=120,
-        )
+        for _ in range(MAX_TOOL_ROUNDS + 1):
+            body = {"model": model, "messages": messages, "stream": False}
+            if tools:
+                body["tools"] = tools
+                body["tool_choice"] = "auto"
+            resp = requests.post(endpoint, json=body, headers=_headers(api_key), timeout=120)
+            if resp.status_code != 200:
+                raise HTTPException(status_code=resp.status_code, detail=_extract_error(resp))
+
+            msg = resp.json().get("choices", [{}])[0].get("message", {})
+            tool_calls = msg.get("tool_calls")
+            if not tool_calls:
+                return {"content": msg.get("content") or "No response"}
+
+            messages.append(msg)
+            for tc in tool_calls:
+                args = _tool_call_args(tc)
+                try:
+                    results = web_search(args.get("query", ""))
+                    tool_content = json.dumps(results, ensure_ascii=False)
+                except Exception as e:
+                    tool_content = json.dumps({"error": str(e)}, ensure_ascii=False)
+                messages.append({
+                    "role": "tool",
+                    "tool_call_id": tc.get("id"),
+                    "content": tool_content,
+                })
     except requests.exceptions.Timeout:
         raise HTTPException(status_code=504, detail="Request timeout. Please try again.")
     except requests.exceptions.ConnectionError:
         raise HTTPException(status_code=502, detail="Connection error. Please check the endpoint.")
 
-    if resp.status_code != 200:
-        raise HTTPException(status_code=resp.status_code, detail=_extract_error(resp))
+    return {"content": "已达到搜索轮数上限，请简化问题后重试"}
 
-    content = resp.json().get("choices", [{}])[0].get("message", {}).get("content", "No response")
-    return {"content": content}
+
+def _tool_call_args(tool_call: dict) -> dict:
+    try:
+        return json.loads(tool_call.get("function", {}).get("arguments") or "{}")
+    except json.JSONDecodeError:
+        return {}
 
 
 @router.post("/api/test")

@@ -26,6 +26,10 @@ Thumbs.db
 
 # Logs
 *.log
+logs/
+
+# test_render.py smoke-test output
+out/
 
 # Local config overrides (in case you want to keep a private copy)
 config.local.json

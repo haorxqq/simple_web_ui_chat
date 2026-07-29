@@ -15,6 +15,7 @@ import requests
 from fastapi import APIRouter, HTTPException
 
 from .llm import SYSTEM_PROMPT, _strip_code_fence
+from .llm_logging import log_llm_call, log_validation
 from .schema import DocumentContent
 from .websearch import WEB_SEARCH_TOOL, is_configured as web_search_configured, web_search
 
@@ -114,6 +115,7 @@ def chat(payload: dict):
     if files and messages and messages[-1].get("role") == "user":
         messages[-1]["content"] = _multimodal_content(messages[-1].get("content", ""), files)
 
+    log_input = list(messages)
     tools = [WEB_SEARCH_TOOL] if use_web_search else None
     if use_web_search:
         # 用户主动打开了搜索开关：强提示模型使用 web_search，而不是用 tool_choice
@@ -137,7 +139,9 @@ def chat(payload: dict):
             msg = resp.json().get("choices", [{}])[0].get("message", {})
             tool_calls = msg.get("tool_calls")
             if not tool_calls:
-                return {"content": msg.get("content") or "No response"}
+                content = msg.get("content") or "No response"
+                log_llm_call("chat", endpoint=endpoint, model=model, input_messages=log_input, output_text=content)
+                return {"content": content}
 
             messages.append(msg)
             for tc in tool_calls:
@@ -153,9 +157,14 @@ def chat(payload: dict):
                     "content": tool_content,
                 })
     except requests.exceptions.Timeout:
+        log_llm_call("chat", endpoint=endpoint, model=model, input_messages=log_input, error="timeout")
         raise HTTPException(status_code=504, detail="Request timeout. Please try again.")
     except requests.exceptions.ConnectionError:
+        log_llm_call("chat", endpoint=endpoint, model=model, input_messages=log_input, error="connection error")
         raise HTTPException(status_code=502, detail="Connection error. Please check the endpoint.")
+    except HTTPException as e:
+        log_llm_call("chat", endpoint=endpoint, model=model, input_messages=log_input, error=str(e.detail))
+        raise
 
     return {"content": "已达到搜索轮数上限，请简化问题后重试"}
 
@@ -308,14 +317,15 @@ def structure_from_chat(messages: list, language: str = "zh", instruction: str =
     if instruction.strip():
         user_prompt += f"\n补充要求：{instruction.strip()}"
 
+    request_messages = [
+        {"role": "system", "content": SYSTEM_PROMPT.replace("{language}", language)},
+        {"role": "user", "content": user_prompt},
+    ]
     resp = requests.post(
         m["endpoint"],
         json={
             "model": m["model"],
-            "messages": [
-                {"role": "system", "content": SYSTEM_PROMPT.replace("{language}", language)},
-                {"role": "user", "content": user_prompt},
-            ],
+            "messages": request_messages,
             "temperature": 0.4,
             "stream": False,
         },
@@ -323,7 +333,16 @@ def structure_from_chat(messages: list, language: str = "zh", instruction: str =
         timeout=180,
     )
     if resp.status_code != 200:
-        raise RuntimeError(_extract_error(resp))
+        error = _extract_error(resp)
+        log_llm_call("structure_from_chat", endpoint=m["endpoint"], model=m["model"], input_messages=request_messages, error=error)
+        raise RuntimeError(error)
     raw = resp.json().get("choices", [{}])[0].get("message", {}).get("content", "")
-    data = json.loads(_strip_code_fence(raw))
-    return DocumentContent.model_validate(data)
+    log_llm_call("structure_from_chat", endpoint=m["endpoint"], model=m["model"], input_messages=request_messages, output_text=raw)
+    try:
+        data = json.loads(_strip_code_fence(raw))
+        doc = DocumentContent.model_validate(data)
+    except Exception as e:
+        log_validation("structure_from_chat", model=m["model"], valid=False, error=str(e))
+        raise
+    log_validation("structure_from_chat", model=m["model"], valid=True)
+    return doc

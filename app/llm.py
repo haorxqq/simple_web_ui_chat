@@ -10,6 +10,7 @@ from dataclasses import dataclass
 
 from openai import OpenAI
 
+from .llm_logging import log_llm_call, log_validation
 from .schema import DocumentContent
 
 
@@ -60,6 +61,7 @@ JSON 结构如下：
       "bullets": ["要点1", "要点2"],
       "table": {"headers": ["列1","列2"], "rows": [["a","b"]]},
       "stats": [{"value": "87%", "label": "指标说明"}],
+      "chart": {"type": "bar|line|pie", "categories": ["类别1","类别2"], "series": [{"name": "系列名", "values": [1, 2]}]},
       "notes": "演讲者备注(仅PPT需要，可选)"
     }
   ]
@@ -69,6 +71,9 @@ JSON 结构如下：
 - section 内各字段均可选，按内容需要使用；空字段用空数组/空字符串/null。
 - 生成幻灯片时每个 section 是一页，内容要精炼（每页 bullets 不超过 5 条，每条不超过 25 字）。
 - 生成文档(PDF/HTML)时 paragraphs 为主，可配合 bullets 和 table。
+- 有数值趋势/对比数据时优先用 chart（真正的可编辑图表，仅 PPTX 会渲染），不要和 stats 重复表达同一组数据；
+  chart 是随时间/类别变化的趋势用 line，类别对比用 bar，占比构成用 pie。
+- 每页尽量只用一种数据可视化方式（stats / table / chart 三选一），避免同一页塞太多。
 - 输出语言：{language}。
 - 不要在任何字段中包含 HTML 标签、脚本或代码。
 """
@@ -100,18 +105,30 @@ def generate_content(
     if not api_key:
         raise RuntimeError(f"环境变量 {cfg.api_key_env} 未设置")
 
-    client = OpenAI(api_key=api_key, base_url=cfg.base_url, timeout=120)
-    resp = client.chat.completions.create(
-        model=model or cfg.default_model,
-        messages=[
-            {"role": "system", "content": SYSTEM_PROMPT.replace("{language}", language)},
-            {"role": "user", "content": prompt},
-        ],
-        temperature=0.5,
-        # 支持 json_object 的 provider 会强约束输出；不支持的忽略该参数即可，
-        # 若个别 provider 报错可在此按 name 分支去掉。
-        response_format={"type": "json_object"},
-    )
+    request_messages = [
+        {"role": "system", "content": SYSTEM_PROMPT.replace("{language}", language)},
+        {"role": "user", "content": prompt},
+    ]
+    effective_model = model or cfg.default_model
+    try:
+        resp = client.chat.completions.create(
+            model=effective_model,
+            messages=request_messages,
+            temperature=0.5,
+            # 支持 json_object 的 provider 会强约束输出；不支持的忽略该参数即可，
+            # 若个别 provider 报错可在此按 name 分支去掉。
+            response_format={"type": "json_object"},
+        )
+    except Exception as e:
+        log_llm_call("generate_content", endpoint=cfg.base_url, model=effective_model, input_messages=request_messages, error=str(e))
+        raise
     raw = resp.choices[0].message.content or ""
-    data = json.loads(_strip_code_fence(raw))
-    return DocumentContent.model_validate(data)
+    log_llm_call("generate_content", endpoint=cfg.base_url, model=effective_model, input_messages=request_messages, output_text=raw)
+    try:
+        data = json.loads(_strip_code_fence(raw))
+        doc = DocumentContent.model_validate(data)
+    except Exception as e:
+        log_validation("generate_content", model=effective_model, valid=False, error=str(e))
+        raise
+    log_validation("generate_content", model=effective_model, valid=True)
+    return doc
